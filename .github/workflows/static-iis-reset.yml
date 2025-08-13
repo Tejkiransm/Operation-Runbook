@@ -1,0 +1,83 @@
+name: "Automated Template for IIS RESET"
+on:
+  workflow_call:
+  secrets:
+  
+    box username:
+      description:"Box username for Ansible User"
+      required:true
+    box password:
+      description:"Box password for Ansible User"
+      required: true
+    USERNAME:
+      description:"Runner username for AwS Azure Login"
+      required: true
+    PASSWORD:
+      description:"Runner password for Aws Azure Login"
+      required; true
+    
+  inputs:
+    hostgroup:
+      description: "Host group to restart"
+      required: true
+      type: string
+
+    inventory:
+      description: "Inventory file to use"
+      required: true
+      type: string
+
+jobs:
+  Print-values:
+    runs-on: ubuntu-latest
+      labels: ubuntu
+    container:
+      image: ssppapslarpscr1.azurecr.io/ubuntu2004-build3-agent: latest
+      credentials:
+        username: ${{ secret.USERNAME }}
+        password: ${{ secret. PASSWORD }}
+
+  steps:
+
+    - name: "Checkout repo"
+      uses: actions/checkout@v4
+
+    - name: "Checkout for upgraded and Anisble version"
+      id: check_upgrade
+      run: 
+        sudo apt update
+        if sudo apt -get update -s | grep -q 'Inst'; then
+          echo "Upgrade is required"
+          echo "::set-output name=is_upgraded_require::true"
+        else
+          echo "Upgrade is not required"
+          echo "::set-output name=is_upgraded_require::false"
+        fi
+
+        installed_version=$(ansible --version | head -n 1| cut -d ' ' -f 2)
+        latest_version=$(apt-cache policy ansible | grep -oP '(?<=Candidate:)(.*)(?=$)')
+
+        if [ "installed_version" == "$latest_version" ]; then
+          echo "Ansible is up-to date."
+          echo "::set-output name=is_ansible_upto_date::true"
+        else
+          echo "A newer version of Ansible is available"
+          echo "::set-output name=is_ansible_upto_date::false"
+        fi
+    - name: "Install Anisble"
+      if:  steps.check_upgarde.outputs.is_ansible_upto_date == 'true' || steps.check_upgrade.outputs.is_ansible_upto_date == 'false'
+      run: |
+        sudo apt-add-repository --yes --update ppa:ansible/ansible
+        sudo apt-get update
+        sudo apt-get install -y ansible
+        sudo apt-get install -y python3-pip
+        sudo pip install pyopenssl --upgrade
+
+    - name: "Verify Anisble version"
+      run: ansible --version
+
+    - name: "IIS RESET"
+      run: |
+        host_group_updated=$(echo "${{input.hostgroup}}" | tr '[:upper:]' '[:lower:]')
+        ansible-galaxy collection install ansible.windows
+        ansible-playbook -i ${{input.inventory}} ansible/playbooks/iis-reset-playbook.yml -e "hostgroup=${host_group_updated}" -e "ansible_user=${{secrets.box_username}}" -e "ansible_password=${{secrets.box_password}}"
