@@ -5,16 +5,10 @@ on:
   
     box username:
       description:"Box username for Ansible User"
-      required:true
+      required: true
     box password:
       description:"Box password for Ansible User"
       required: true
-    USERNAME:
-      description:"Runner username for AwS Azure Login"
-      required: true
-    PASSWORD:
-      description:"Runner password for Aws Azure Login"
-      required; true
     
   inputs:
     hostgroup:
@@ -31,11 +25,6 @@ jobs:
   Print-values:
     runs-on: ubuntu-latest
       labels: ubuntu
-    container:
-      image: ssppapslarpscr1.azurecr.io/ubuntu2004-build3-agent: latest
-      credentials:
-        username: ${{ secret.USERNAME }}
-        password: ${{ secret. PASSWORD }}
 
   steps:
 
